@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from 'react'
-import { Upload } from 'lucide-react'
+import { RefreshCw, Upload } from 'lucide-react'
 
-import { api, errorMessage, type ImportReport } from '@/lib/api'
+import { api, errorMessage, type ImportReport, type WorkdaySync } from '@/lib/api'
 import { pluralize } from '@/lib/format'
+import { useApi } from '@/lib/use-api'
 import { PageHeading } from '@/components/page-heading'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
 
 const MAX_SHOWN_ERRORS = 10
 
@@ -103,6 +105,108 @@ function ImportCard({ kind, title, description, columns, note }: (typeof IMPORTS
   )
 }
 
+function WorkdayCard() {
+  const status = useApi(api.workdayStatus)
+  const [busy, setBusy] = useState(false)
+  const [result, setResult] = useState<WorkdaySync | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  async function sync() {
+    setBusy(true)
+    setError(null)
+    setResult(null)
+    try {
+      setResult(await api.workdaySync())
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const config = status.data
+  const scope = config?.depth === 'direct' ? 'the direct reports of' : 'the whole organization under'
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Workday</CardTitle>
+        <CardDescription>
+          {config?.root_email
+            ? `Pull ${scope} ${config.root_email} straight from Workday, including reporting lines.`
+            : 'Pull people and reporting lines straight from Workday.'}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {status.loading ? <Skeleton className="h-9 w-40" /> : null}
+        {status.error ? (
+          <Alert variant="destructive">
+            <AlertTitle>Could not check the Workday connection</AlertTitle>
+            <AlertDescription>{status.error}</AlertDescription>
+          </Alert>
+        ) : null}
+
+        {config && !config.configured ? (
+          <Alert>
+            <AlertTitle>Not connected yet</AlertTitle>
+            <AlertDescription>
+              Set these environment variables for the API, then restart it:
+              <ul className="mt-2 list-disc pl-5 font-mono text-xs">
+                {config.missing.map((name) => (
+                  <li key={name}>{name}</li>
+                ))}
+              </ul>
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
+        {config ? (
+          <Button onClick={sync} disabled={!config.configured || busy}>
+            <RefreshCw className={busy ? 'animate-spin' : undefined} />
+            {busy ? 'Syncing…' : 'Sync from Workday'}
+          </Button>
+        ) : null}
+
+        {error ? (
+          <Alert variant="destructive">
+            <AlertTitle>Workday sync failed</AlertTitle>
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        ) : null}
+
+        {result ? (
+          <Alert>
+            <AlertTitle>
+              Found {pluralize(result.selected, 'person')} from {pluralize(result.fetched, 'Workday row')}; saved{' '}
+              {result.imported}
+              {result.skipped > 0 ? `, skipped ${result.skipped}` : ''}
+            </AlertTitle>
+            <AlertDescription>
+              {result.unreadable_rows > 0 ? (
+                <p>
+                  {pluralize(result.unreadable_rows, 'row')} in the report had no usable email or name and were ignored.
+                </p>
+              ) : null}
+              {result.errors.length > 0 ? (
+                <ul className="mt-2 list-disc space-y-1 pl-5">
+                  {result.errors.slice(0, MAX_SHOWN_ERRORS).map((item) => (
+                    <li key={`${item.line}-${item.message}`}>
+                      Row {item.line}: {item.message}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+      </CardContent>
+      <CardFooter className="text-xs text-muted-foreground">
+        Syncing adds and updates people. It never removes anyone, so people who left the organization stay until removed.
+      </CardFooter>
+    </Card>
+  )
+}
+
 function ImportResult({ report }: { report: ImportReport }) {
   const hasErrors = report.skipped > 0
   return (
@@ -136,6 +240,7 @@ export function Imports() {
         title="Import data"
         subtitle="Upload CSV exports from each system. Imports are safe to repeat; existing records are updated, and completions are never removed."
       />
+      <WorkdayCard />
       <div className="grid gap-6 lg:grid-cols-3">
         {IMPORTS.map((item) => (
           <ImportCard key={item.kind} {...item} />

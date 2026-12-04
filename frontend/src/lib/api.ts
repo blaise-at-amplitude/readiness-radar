@@ -90,6 +90,22 @@ export interface ImportReport {
   errors: RowError[]
 }
 
+export interface WorkdayStatus {
+  configured: boolean
+  missing: string[]
+  root_email: string | null
+  depth: 'all' | 'direct'
+}
+
+export interface WorkdaySync {
+  fetched: number
+  unreadable_rows: number
+  selected: number
+  imported: number
+  skipped: number
+  errors: RowError[]
+}
+
 export class ApiError extends Error {
   readonly status: number
 
@@ -141,6 +157,8 @@ export const api = {
   dashboard: () => request<Dashboard>('/dashboard'),
   benchmark: () => request<Benchmark>('/benchmark'),
   person: (email: string) => request<PersonDetail>(`/people/${encodeURIComponent(email)}`),
+  workdayStatus: () => request<WorkdayStatus>('/workday/status'),
+  workdaySync: () => request<WorkdaySync>('/workday/sync', { method: 'POST' }),
   importCsv: (kind: string, file: File) => {
     const body = new FormData()
     body.append('file', file)
