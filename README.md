@@ -66,6 +66,11 @@ cd backend && .venv/bin/python -m app.seed
 | `RADAR_ADMIN_EMAILS` | empty | Comma-separated admin emails. |
 | `RADAR_DEV_LOGIN` | `0` | Set to `1` to enable the local "Viewing as" picker. Never enable it in production. |
 | `RADAR_API_URL` | `http://127.0.0.1:8817` | Where the Vite dev server proxies `/api`. |
+| `RADAR_WORKDAY_REPORT_URL` | empty | HTTPS address of the Workday custom report. See [Workday sync](#workday-sync). |
+| `RADAR_WORKDAY_USERNAME` | empty | Workday integration system user. |
+| `RADAR_WORKDAY_PASSWORD` | empty | That user's password. Keep it out of the repo. |
+| `RADAR_WORKDAY_ROOT_EMAIL` | empty | Work email of the leader whose organization to pull. |
+| `RADAR_WORKDAY_DEPTH` | `all` | `all` pulls the whole organization under the root. `direct` pulls only direct reports. |
 
 ## Sign-in (SSO)
 
@@ -89,6 +94,45 @@ Imports are upserts. Re-importing updates existing records, and a completion is 
 
 Yoodli and Spekit can also be fed by their APIs. Only the CSV path is wired today, so an API connector would write to the same `assignments` table.
 
+## Workday sync
+
+Admins can pull people and reporting lines from Workday instead of uploading the HRIS CSV. The sync reads a Workday custom report (RaaS) over HTTPS, picks out the root leader plus everyone who reports to them, and loads them through the same import as the HRIS CSV. Only name, title, team, and manager are stored.
+
+### What your Workday admin needs to create
+
+1. A custom report of active workers, one row per worker, with these columns. Set each column's **Web Service Alias** to the name shown:
+
+   | Alias | Content |
+   | --- | --- |
+   | `email` | Work email |
+   | `name` | Preferred or legal name |
+   | `title` | Job title |
+   | `team` | Supervisory organization |
+   | `manager_email` | Manager's work email |
+
+   The report only needs to include workers in the organization you want, but it must include the root leader. Reference fields such as the supervisory organization are read by their display name.
+2. **Enable As Web Service** on that report.
+3. An integration system user with view access to the report and to those worker fields.
+4. The report's web service address. It is shown on the report's **Web Service > View URLs** page and looks like `https://<host>/ccx/service/customreport2/<tenant>/<owner>/<report_name>`. The app adds `?format=json` itself.
+
+If your report uses different column aliases, set `RADAR_WORKDAY_FIELD_EMAIL`, `RADAR_WORKDAY_FIELD_NAME`, `RADAR_WORKDAY_FIELD_TITLE`, `RADAR_WORKDAY_FIELD_TEAM`, and `RADAR_WORKDAY_FIELD_MANAGER_EMAIL` to match.
+
+### Run it
+
+Export the settings in the shell that starts the API, then restart it:
+
+```bash
+export RADAR_WORKDAY_REPORT_URL='https://<host>/ccx/service/customreport2/<tenant>/<owner>/<report_name>'
+export RADAR_WORKDAY_USERNAME='<integration user>'
+export RADAR_WORKDAY_PASSWORD='<password>'
+export RADAR_WORKDAY_ROOT_EMAIL='<leader work email>'
+./scripts/dev.sh
+```
+
+Then open the **Imports** tab as an admin and choose **Sync from Workday**. For a scheduled job, run `cd backend && .venv/bin/python -m app.workday` instead.
+
+Syncing adds and updates people and never removes anyone, so people who leave the organization stay until they are removed by hand. Only admins can see the connection status or run a sync, and the API never returns the password.
+
 ## API
 
 | Method | Path | Access |
@@ -98,6 +142,8 @@ Yoodli and Spekit can also be fed by their APIs. Only the CSV path is wired toda
 | GET | `/api/people/{email}` | Self, direct reports, or admin |
 | GET | `/api/benchmark` | Managers and admins |
 | POST | `/api/imports/{kind}` | Admins |
+| GET | `/api/workday/status` | Admins |
+| POST | `/api/workday/sync` | Admins |
 | GET | `/api/dev/people` | Only when `RADAR_DEV_LOGIN=1` |
 
 ## Production notes
