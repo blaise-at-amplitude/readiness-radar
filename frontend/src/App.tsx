@@ -9,6 +9,7 @@ import { Imports } from '@/components/imports'
 import { Overview } from '@/components/overview'
 import { PersonDetail } from '@/components/person-detail'
 import { ErrorState, LoadingState } from '@/components/states'
+import { ThemeToggle } from '@/components/theme-toggle'
 
 type Tab = 'overview' | 'benchmark' | 'imports'
 
@@ -115,6 +116,7 @@ export default function App() {
                 </select>
               </label>
             ) : null}
+            <ThemeToggle />
             {me ? (
               <div className="flex items-center gap-2 text-sm">
                 <span className="font-medium">{me.name}</span>
