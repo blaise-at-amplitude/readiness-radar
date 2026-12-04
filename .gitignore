@@ -1,15 +1,14 @@
-# Python
-__pycache__/
-*.pyc
-.pytest_cache/
-backend/.venv/
-backend/data/
-*.db
-
 # Node
 node_modules/
-frontend/dist/
+.next/
+out/
 *.tsbuildinfo
+next-env.d.ts
+
+# Local environment files (never commit secrets)
+.env
+.env.local
+.env.*.local
 
 # Editors and OS
 .DS_Store
