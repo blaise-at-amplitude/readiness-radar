@@ -1,0 +1,21 @@
+source,external_id,title,kind,email,assigned_at,due_at,completed_at
+yoodli,discovery-roleplay,Discovery call roleplay,roleplay,bo.park@example.com,2026-09-01,2026-09-30,2026-09-12T16:20:00Z
+yoodli,discovery-roleplay,Discovery call roleplay,roleplay,cy.ortiz@example.com,2026-09-01,2026-09-30,
+yoodli,discovery-roleplay,Discovery call roleplay,roleplay,eli.novak@example.com,2026-09-01,2026-09-30,2026-09-25T09:05:00Z
+yoodli,discovery-roleplay,Discovery call roleplay,roleplay,ivy.wong@example.com,2026-09-01,2026-09-30,2026-10-02T14:40:00Z
+yoodli,objection-handling,Handling objections,roleplay,bo.park@example.com,2026-10-01,2026-10-31,
+yoodli,objection-handling,Handling objections,roleplay,ivy.wong@example.com,2026-10-01,2026-10-31,2026-10-20T18:10:00Z
+yoodli,objection-handling,Handling objections,roleplay,jon.lee@example.com,2026-10-01,2026-10-31,
+yoodli,objection-handling,Handling objections,roleplay,fay.kim@example.com,2026-10-01,2026-10-31,2026-10-28T11:00:00Z
+spekit,product-101,Product 101 playbook,content,bo.park@example.com,2026-08-15,2026-09-15,2026-08-30T10:00:00Z
+spekit,product-101,Product 101 playbook,content,cy.ortiz@example.com,2026-08-15,2026-09-15,2026-09-20T13:30:00Z
+spekit,product-101,Product 101 playbook,content,eli.novak@example.com,2026-08-15,2026-09-15,2026-08-18T15:00:00Z
+spekit,product-101,Product 101 playbook,content,fay.kim@example.com,2026-08-15,2026-09-15,
+spekit,product-101,Product 101 playbook,content,hal.stone@example.com,2026-08-15,2026-09-15,2026-08-16T09:45:00Z
+spekit,product-101,Product 101 playbook,content,ivy.wong@example.com,2026-08-15,2026-09-15,
+spekit,product-101,Product 101 playbook,content,jon.lee@example.com,2026-08-15,2026-09-15,2026-09-02T17:25:00Z
+spekit,competitive-positioning,Competitive positioning,content,bo.park@example.com,2026-11-01,2026-11-30,
+spekit,competitive-positioning,Competitive positioning,content,cy.ortiz@example.com,2026-11-01,2026-11-30,2026-11-18T12:00:00Z
+spekit,competitive-positioning,Competitive positioning,content,eli.novak@example.com,2026-11-01,2026-11-30,
+spekit,competitive-positioning,Competitive positioning,content,ivy.wong@example.com,2026-11-01,2026-11-30,
+spekit,competitive-positioning,Competitive positioning,content,jon.lee@example.com,2026-11-01,2026-11-30,2026-11-22T08:15:00Z

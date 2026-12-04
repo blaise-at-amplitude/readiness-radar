@@ -1,0 +1,10 @@
+meeting_id,meeting_title,email,assigned_at,attended_at
+zoom-pricing-1001,Pricing and packaging live,bo.park@example.com,2026-10-01,2026-10-08T17:02:00Z
+zoom-pricing-1001,Pricing and packaging live,cy.ortiz@example.com,2026-10-01,
+zoom-pricing-1001,Pricing and packaging live,hal.stone@example.com,2026-10-01,2026-10-08T17:04:00Z
+zoom-pricing-1001,Pricing and packaging live,ivy.wong@example.com,2026-10-01,2026-10-08T17:10:00Z
+zoom-pricing-1001,Pricing and packaging live,jon.lee@example.com,2026-10-01,
+zoom-security-1002,Security review live session,eli.novak@example.com,2026-11-05,2026-11-12T16:55:00Z
+zoom-security-1002,Security review live session,fay.kim@example.com,2026-11-05,
+zoom-security-1002,Security review live session,dee.patel@example.com,2026-11-05,2026-11-12T17:00:00Z
+zoom-security-1002,Security review live session,mia.chen@example.com,2026-11-05,

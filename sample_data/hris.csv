@@ -1,0 +1,11 @@
+email,name,title,team,manager_email
+ada.lovelace@example.com,Ada Lovelace,VP Enablement,Enablement,
+mia.chen@example.com,Mia Chen,Enablement Manager,Enablement,ada.lovelace@example.com
+bo.park@example.com,Bo Park,Enablement Specialist,Enablement,mia.chen@example.com
+cy.ortiz@example.com,Cy Ortiz,Enablement Specialist,Enablement,mia.chen@example.com
+dee.patel@example.com,Dee Patel,Sales Engineering Manager,Sales Engineering,ada.lovelace@example.com
+eli.novak@example.com,Eli Novak,Sales Engineer,Sales Engineering,dee.patel@example.com
+fay.kim@example.com,Fay Kim,Sales Engineer,Sales Engineering,dee.patel@example.com
+hal.stone@example.com,Hal Stone,Sales Manager,Sales,ada.lovelace@example.com
+ivy.wong@example.com,Ivy Wong,Account Executive,Sales,hal.stone@example.com
+jon.lee@example.com,Jon Lee,Account Executive,Sales,hal.stone@example.com
