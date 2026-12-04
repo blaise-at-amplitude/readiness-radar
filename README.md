@@ -11,92 +11,90 @@ Readiness Radar brings training completion from Yoodli, Spekit, and Zoom live-se
 
 ## Roles
 
-Roles are derived from the HRIS directory and the admin list. Nothing is stored per user.
+Roles are derived from the people directory and the admin list. Nothing is stored per user.
 
 | Role | Who | Can see |
 | --- | --- | --- |
 | Employee | Anyone in the directory with no direct reports | Their own assignments |
 | Manager | Anyone with at least one direct report | Themselves and their direct reports (direct only), plus the company benchmark |
-| Admin | Emails listed in `RADAR_ADMIN_EMAILS` | Everyone, the benchmark, and CSV imports |
+| Admin | Emails in `RADAR_ADMIN_EMAILS`, and team admins when the app is published to a team | Everyone, the benchmark, imports, and the Workday sync |
 
-The company benchmark shows named individuals across the company to managers and admins. That is an intentional choice, so changing it is a one-line change in `backend/app/main.py` if you later want aggregates only.
+Someone who signs in but is not in the directory (and is not an admin) is turned away with a message. An admin who is not in the directory can still sign in, which is how the first import gets loaded. While the directory is empty, anyone who can open a privately published copy is treated as an admin for that reason.
+
+The company benchmark shows named individuals across the company to managers and admins. That is an intentional choice. The aggregation lives in `src/server/services.ts` if you later want aggregates only.
+
+## Stack
+
+- Next.js (App Router) and TypeScript. The API is route handlers under `src/app/api`.
+- React, Tailwind CSS, and shadcn/ui for the interface (`src/App.tsx`, `src/components`).
+- Postgres through `pg`. Locally and in tests, an in-memory PGlite database runs the same migrations, so nothing needs to be installed.
+- Sign-in comes from Cursor's app hosting. `cursor/identity.ts` verifies who is viewing; the directory decides what they may see.
 
 ## Layout
 
 ```
-backend/     FastAPI API, SQLAlchemy models, CSV importers, RBAC, tests
-frontend/    React + TypeScript + Vite + Tailwind + shadcn/ui
-sample_data/ Example HRIS, assignment, and Zoom attendance CSVs
-scripts/     Local dev launcher
+src/app/         Pages and API route handlers
+src/server/      Database, CSV importers, metrics, RBAC, Workday connector
+src/components/  Interface components (shadcn/ui in components/ui)
+migrations/      Postgres schema, applied at build time by scripts/migrate.mjs
+sample_data/     Fictional example HRIS, assignment, and Zoom CSVs
+tests/           Vitest suite
+cursor/          App identity helper (generated; do not edit identity.ts)
 ```
 
 ## Run it locally
 
-Requirements: Python 3.11+ and Node 20+.
+Requires Node 20+.
 
 ```bash
-# Backend
-cd backend
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements-dev.txt
-.venv/bin/python -m pytest          # run the test suite
-cd ..
-
-# Frontend
-cd frontend && npm install && cd ..
-
-# Start the API (port 8817) and the web app (port 4817) together
-./scripts/dev.sh
+npm install
+npm run dev     # http://127.0.0.1:4817
+npm test
 ```
 
-Open http://127.0.0.1:4817. Local development shows a **Viewing as** picker so you can switch between sample people. It defaults to `ada.lovelace@example.com`, an admin in the sample data.
+Local development loads the sample data into an in-memory database each time the server starts, and shows a **Viewing as** picker so you can switch between sample people. It defaults to `ada.lovelace@example.com`, an admin. Data you import while developing is lost on restart. The picker only works against the simulated local viewer; a published app ignores it.
 
-To load only the sample data without starting servers:
-
-```bash
-cd backend && .venv/bin/python -m app.seed
-```
+`.env.development` holds the local-only settings (`RADAR_SEED_SAMPLE=1` and a sample admin). Put real values in `.env.local`, which is never committed.
 
 ## Configuration
 
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `RADAR_DATABASE_URL` | `sqlite:///backend/data/radar.db` | Any SQLAlchemy URL. Point it at Postgres for production. |
-| `RADAR_IDENTITY_HEADER` | `X-Auth-Email` | Header that carries the signed-in user's email. |
-| `RADAR_ADMIN_EMAILS` | empty | Comma-separated admin emails. |
-| `RADAR_DEV_LOGIN` | `0` | Set to `1` to enable the local "Viewing as" picker. Never enable it in production. |
-| `RADAR_API_URL` | `http://127.0.0.1:8817` | Where the Vite dev server proxies `/api`. |
-| `RADAR_WORKDAY_REPORT_URL` | empty | HTTPS address of the Workday custom report. See [Workday sync](#workday-sync). |
-| `RADAR_WORKDAY_USERNAME` | empty | Workday integration system user. |
-| `RADAR_WORKDAY_PASSWORD` | empty | That user's password. Keep it out of the repo. |
-| `RADAR_WORKDAY_ROOT_EMAIL` | empty | Work email of the leader whose organization to pull. |
-| `RADAR_WORKDAY_DEPTH` | `all` | `all` pulls the whole organization under the root. `direct` pulls only direct reports. |
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | Postgres connection. Set by the host when the app has a database. Unset means the in-memory database. |
+| `RADAR_ADMIN_EMAILS` | Comma-separated admin emails. |
+| `RADAR_SEED_SAMPLE` | `1` loads the sample CSVs into the in-memory database on start. Local development only. |
+| `RADAR_WORKDAY_REPORT_URL` | HTTPS address of the Workday custom report. See [Workday sync](#workday-sync). |
+| `RADAR_WORKDAY_USERNAME` | Workday integration system user. |
+| `RADAR_WORKDAY_PASSWORD` | That user's password. Treat it as a secret. |
+| `RADAR_WORKDAY_ROOT_EMAIL` | Work email of the leader whose organization to pull. |
+| `RADAR_WORKDAY_DEPTH` | `all` (default) pulls the whole organization under the root. `direct` pulls only direct reports. |
+| `RADAR_WORKDAY_FIELD_*` | Optional column names when the report does not use the defaults. |
 
-## Sign-in (SSO)
-
-The API trusts the identity header and does not verify credentials itself. In production, run it behind your SSO proxy (for example oauth2-proxy with Amplitude's Google or Okta SSO, restricted to company accounts). The proxy must:
-
-1. Authenticate the user.
-2. Set `X-Auth-Email` to the authenticated email.
-3. Strip any `X-Auth-Email` header the client sends.
-
-If the proxy does not strip client-supplied headers, anyone can impersonate anyone else. Keep the API reachable only through the proxy.
+On the published app, `RADAR_ADMIN_EMAILS` and the Workday values are app secrets that you add in Cursor.
 
 ## Importing data
 
-Admins use the **Imports** tab, or call the endpoints directly with `POST /api/imports/{kind}` as multipart `file` uploads. Import in this order:
+Admins use the **Imports** tab, or call `POST /api/imports/{kind}` with a multipart `file` upload and the header `x-radar-request: 1`. Import in this order:
 
 1. **`hris`**: `email, name, title, team, manager_email`. Sets reporting lines. Import first.
 2. **`assignments`**: Yoodli and Spekit. `source` (`yoodli` or `spekit`), `external_id`, `title`, `kind`, `email`, `assigned_at`, `due_at`, `completed_at`. Dates are ISO 8601. Leave `completed_at` blank when the item is not finished.
 3. **`zoom`**: `meeting_id`, `meeting_title`, `email`, `assigned_at`, `attended_at`. Attendance counts as completion. Leave `attended_at` blank for no-shows.
 
-Imports are upserts. Re-importing updates existing records, and a completion is never removed by a later import. Rows with problems are skipped and reported with their line numbers, and the rest are saved. Each file is limited to 5 MB.
+Imports are upserts. Re-importing updates existing records, and a completion is never removed by a later import. Rows with problems are skipped and reported with their line numbers, and the rest are saved. Each file is limited to 5 MB and is applied in one transaction.
 
-Yoodli and Spekit can also be fed by their APIs. Only the CSV path is wired today, so an API connector would write to the same `assignments` table.
+### Workday org exports
+
+The HRIS import also accepts a Workday "reports" export with the columns `Full Name`, `Title`, `Direct Manager`, `Reporting Chain`, and `Email`:
+
+- Managers are matched by name, against the file and the directory. Include the leader's own row (name, email, title) so their direct reports link to them.
+- A manager name that cannot be matched, or matches two people, does not skip the row. The person is saved, their existing reporting line is left unchanged, and the import lists a note for that line.
+- With no `team` column, each person's team is the leader they sit under, taken from the reporting chain, shown as "Brian Ivanovick's org".
+
+Real employee data should be imported through the app and never committed to this repository.
 
 ## Workday sync
 
-Admins can pull people and reporting lines from Workday instead of uploading the HRIS CSV. The sync reads a Workday custom report (RaaS) over HTTPS, picks out the root leader plus everyone who reports to them, and loads them through the same import as the HRIS CSV. Only name, title, team, and manager are stored.
+Admins can pull people and reporting lines from Workday instead of uploading a file. The sync reads a Workday custom report (RaaS) over HTTPS, picks out the root leader plus everyone who reports to them, and loads them through the same import as the HRIS CSV. Only name, title, team, and manager are stored.
 
 ### What your Workday admin needs to create
 
@@ -119,17 +117,7 @@ If your report uses different column aliases, set `RADAR_WORKDAY_FIELD_EMAIL`, `
 
 ### Run it
 
-Export the settings in the shell that starts the API, then restart it:
-
-```bash
-export RADAR_WORKDAY_REPORT_URL='https://<host>/ccx/service/customreport2/<tenant>/<owner>/<report_name>'
-export RADAR_WORKDAY_USERNAME='<integration user>'
-export RADAR_WORKDAY_PASSWORD='<password>'
-export RADAR_WORKDAY_ROOT_EMAIL='<leader work email>'
-./scripts/dev.sh
-```
-
-Then open the **Imports** tab as an admin and choose **Sync from Workday**. For a scheduled job, run `cd backend && .venv/bin/python -m app.workday` instead.
+Add the four `RADAR_WORKDAY_*` values as app secrets (or put them in `.env.local` for local runs), restart or republish, then open the **Imports** tab as an admin and choose **Sync from Workday**.
 
 Syncing adds and updates people and never removes anyone, so people who leave the organization stay until they are removed by hand. Only admins can see the connection status or run a sync, and the API never returns the password.
 
@@ -137,17 +125,19 @@ Syncing adds and updates people and never removes anyone, so people who leave th
 
 | Method | Path | Access |
 | --- | --- | --- |
-| GET | `/api/me` | Any signed-in person |
+| GET | `/api/health` | Anyone |
+| GET | `/api/me` | Any signed-in person in the directory |
 | GET | `/api/dashboard` | Scoped to the viewer's role |
 | GET | `/api/people/{email}` | Self, direct reports, or admin |
 | GET | `/api/benchmark` | Managers and admins |
 | POST | `/api/imports/{kind}` | Admins |
 | GET | `/api/workday/status` | Admins |
 | POST | `/api/workday/sync` | Admins |
-| GET | `/api/dev/people` | Only when `RADAR_DEV_LOGIN=1` |
+| GET | `/api/dev/people` | Only against the simulated local viewer |
 
-## Production notes
+Writes require the `x-radar-request: 1` header, which the page sends, so another site cannot trigger them in a visitor's browser. Writes are refused on the preview copy of a published app.
 
-- Use Postgres through `RADAR_DATABASE_URL`. SQLite is the default for local work.
-- The API does not serve the frontend yet. `npm run build` writes `frontend/dist`, which must be served from the same host as the API behind the same SSO proxy, with `/api` forwarded to the API.
-- Tests: `cd backend && .venv/bin/python -m pytest`.
+## Notes
+
+- Dates are stored in UTC. A date with no time means midnight UTC.
+- Database changes go in a new `migrations/NNN_name.sql` file that only adds things. Never edit a migration that has been published.
