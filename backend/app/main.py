@@ -27,10 +27,13 @@ from .schemas import (
     PersonRowOut,
     RowErrorOut,
     TeamOut,
+    WorkdayStatusOut,
+    WorkdaySyncOut,
     stats_out,
 )
 from .services import load_assignments, load_people
 from .util import normalize_email, to_iso, utcnow
+from .workday import WorkdayError, sync_workday
 
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 
@@ -241,6 +244,40 @@ def run_import_route(
         imported=report.imported,
         skipped=report.skipped,
         errors=[RowErrorOut(line=e.line, message=e.message) for e in report.errors],
+    )
+
+
+@router.get("/workday/status", response_model=WorkdayStatusOut)
+def workday_status(request: Request, viewer: Viewer = Depends(get_viewer)) -> WorkdayStatusOut:
+    _require(viewer.can_import, "Only admins can manage the Workday connection.")
+    config = request.app.state.settings.workday
+    return WorkdayStatusOut(
+        configured=config.configured,
+        missing=config.missing,
+        root_email=config.root_email.strip().lower() or None,
+        depth=config.depth,
+    )
+
+
+@router.post("/workday/sync", response_model=WorkdaySyncOut)
+def workday_sync(
+    request: Request,
+    viewer: Viewer = Depends(get_viewer),
+    db: Session = Depends(get_db),
+) -> WorkdaySyncOut:
+    _require(viewer.can_import, "Only admins can sync from Workday.")
+    transport = getattr(request.app.state, "workday_transport", None)
+    try:
+        result = sync_workday(db, request.app.state.settings.workday, transport)
+    except WorkdayError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    return WorkdaySyncOut(
+        fetched=result.fetched,
+        unreadable_rows=result.unreadable_rows,
+        selected=result.selected,
+        imported=result.report.imported,
+        skipped=result.report.skipped,
+        errors=[RowErrorOut(line=e.line, message=e.message) for e in result.report.errors],
     )
 
 

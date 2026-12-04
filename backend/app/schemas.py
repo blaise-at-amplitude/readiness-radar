@@ -106,3 +106,19 @@ class ImportReportOut(BaseModel):
     imported: int
     skipped: int
     errors: list[RowErrorOut]
+
+
+class WorkdayStatusOut(BaseModel):
+    configured: bool
+    missing: list[str]
+    root_email: str | None
+    depth: str
+
+
+class WorkdaySyncOut(BaseModel):
+    fetched: int
+    unreadable_rows: int
+    selected: int
+    imported: int
+    skipped: int
+    errors: list[RowErrorOut]
